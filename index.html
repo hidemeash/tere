@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>^_^</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d7ff2",
+                        "background-light": "#f5f7f8",
+                        "background-dark": "#101922",
+                    },
+                    fontFamily: { "display": ["Spline Sans"] },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .grid-pattern {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(13, 127, 242, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(13, 127, 242, 0.05) 1px, transparent 1px);
+        }
+        .bubbly-text { letter-spacing: -0.02em; font-weight: 800; }
+        body { min-height: 100dvh; overflow: hidden; }
+
+        /* Balloon Frame Design */
+        .balloon-wrapper {
+            position: absolute;
+            cursor: pointer;
+            transition: transform 0.1s;
+            animation: float 4s ease-in-out infinite;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .balloon-frame {
+            width: 75px;
+            height: 90px;
+            background-size: cover;
+            background-position: center;
+            border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.2), 0 10px 15px rgba(0,0,0,0.1);
+            position: relative;
+            z-index: 2;
+        }
+        /* The String */
+        .balloon-string {
+            position: absolute;
+            top: 95%;
+            left: 50%;
+            width: 2px;
+            height: 50px;
+            background: linear-gradient(to bottom, #0d7ff288, transparent);
+            transform-origin: top center;
+            animation: sway 4s ease-in-out infinite;
+            z-index: 1;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(var(--rot)); }
+            50% { transform: translateY(-25px) rotate(calc(var(--rot) * -1)); }
+        }
+        @keyframes sway {
+            0%, 100% { transform: translateX(-50%) rotate(5deg); }
+            50% { transform: translateX(-50%) rotate(-5deg); }
+        }
+        .pop-fast { animation: fastPop 0.15s ease-out forwards !important; }
+        @keyframes fastPop {
+            0% { transform: scale(1); }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        /* Stage 2 Transitions */
+        .flip-card { perspective: 1000px; width: 100%; height: 100%; position: absolute; inset: 0; display: block; display: flex; align-items: stretch; justify-content: stretch; }
+        .flip-card-inner {
+            position: relative; width: 100%; height: 100%;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+            transform-origin: 50% 50%;
+            will-change: transform;
+            left: 0; top: 0;
+        }
+        .flip-card-front, .flip-card-back { position: absolute; top: 0; left: 0; width: 100%; height: 100%; backface-visibility: hidden; transform: translateZ(0); }
+        .flip-card-back { transform: rotateY(180deg); }
+        .is-flipped .flip-card-inner { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back {
+            position: absolute; width: 100%; height: 100%;
+            backface-visibility: hidden; border-radius: 1.5rem;
+            overflow: hidden;
+        }
+        .flip-card-back { transform: rotateY(180deg); }
+        #scratch-canvas { position: absolute; top: 0; left: 0; z-index: 30; touch-action: none; border-radius: 1.5rem; }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-[#111418] dark:text-white antialiased">
+    <!-- Add an audio element. Place the downloaded YouTube audio here as 'card-audio.mp3' -->
+    <audio id="card-audio" src="card-audio.mp3" preload="auto"></audio>
+
+<div id="balloon-stage" class="relative flex h-screen w-full flex-col grid-pattern transition-transform duration-500">
+    <div class="flex flex-col gap-3 p-6 pt-12">
+        <div class="flex items-center justify-center mb-2">
+            <div class="flex flex-col items-center">
+                <h2 class="text-[#111418] dark:text-white text-xl bubbly-text uppercase">Pop 21 Balloons!</h2>
+                <p class="text-primary text-xs font-bold uppercase tracking-widest">Birthday Mission</p>
+            </div>
+        </div>
+        <div class="bg-white/50 dark:bg-white/5 p-4 rounded-xl border border-white/20 backdrop-blur-sm">
+            <div class="flex gap-6 justify-between items-end mb-2">
+                <div class="flex flex-col">
+                    <span id="pop-count" class="text-[#111418] dark:text-white text-2xl bubbly-text">0/21</span>
+                    <span class="text-[#60758a] dark:text-[#a0b0c0] text-[10px] font-bold uppercase tracking-wider">Balloons Popped</span>
+                </div>
+                <p id="status-msg" class="text-primary text-sm font-bold animate-pulse">Go!</p>
+            </div>
+            <div class="h-4 w-full rounded-full bg-primary/10 dark:bg-white/10 overflow-hidden border border-primary/5">
+                <div id="progress-bar" class="h-full rounded-full bg-primary shadow-[0_0_15px_rgba(13,127,242,0.5)] transition-all duration-200" style="width: 0%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-area" class="relative flex-1 w-full px-6 overflow-hidden">
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03] dark:opacity-[0.05]">
+            <span class="text-[20rem] font-black italic">21</span>
+        </div>
+    </div>
+</div>
+
+<div id="scratch-stage" class="hidden fixed inset-0 flex-col bg-background-light dark:bg-background-dark opacity-0 transition-opacity duration-300 overflow-y-auto">
+    <nav class="flex items-center justify-between p-3 pt-6 sm:p-4 sm:pt-12">
+        <div class="w-10 sm:w-12"></div>
+        <div class="flex flex-col items-center">
+            <span class="text-xs font-bold uppercase tracking-widest text-primary">Mission Complete</span>
+            <h2 class="text-base sm:text-lg font-extrabold leading-tight">MWAH! ❤️‍🩹</h2>
+        </div>
+        <div class="w-10 sm:w-12"></div>
+    </nav>
+    <main class="flex-1 flex flex-col px-3 sm:px-4 max-w-md mx-auto w-full overflow-y-auto">
+        <h1 class="text-xl sm:text-[28px] font-extrabold text-center py-3 sm:py-6 leading-tight">݁ ˖Ი𐑼⋆</h1>
+        <div class="relative aspect-[3/4] w-full shadow-2xl rounded-[1.5rem]">
+            <canvas id="scratch-canvas"></canvas>
+            <div id="surprise-card" class="flip-card hidden">
+                <div class="flip-card-inner">
+                    <div class="flip-card-front bg-slate-900 border-none relative">
+                        <div class="w-full h-full bg-cover bg-center" style="background-image: url('card image/main full.jpg'); background-size: cover; background-position: center;"></div>
+                        <div id="tap-prompt" class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-[1.5rem] opacity-0 transition-opacity duration-300 pointer-events-none">
+                            <div class="text-white text-center">
+                                <p style="font-family: 'Quicksand', sans-serif;" class="text-lg font-semibold">tap the card ✨</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flip-card-back bg-gray-300 text-slate-800 flex flex-col items-center justify-start p-6 text-center overflow-y-auto">
+                        <img src="card image/f2417e74-a33e-4734-bac5-44b8085a176a.jpg" alt="birthday" class="w-96 h-48 rounded-lg object-cover mb-6 flex-shrink-0 mt-2"/>
+                        <p style="font-family: 'Quicksand', sans-serif;" class="font-medium text-sm leading-loose mt-4">happy birthday, my twinnn!! you probably don't even realize how happy and proud i am of the path you've chosen. i'm honestly so jinjja grateful for all the time you make for meee >< like the song says, you can always count on me, okayyyy???? always, in all ways!! i love you so muchhhhh</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="mt-8 bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100">
+            <div class="flex justify-between mb-2">
+                <span class="font-extrabold text-slate-800 dark:text-white">Reveal Progress</span>
+                <span id="scratch-pct" class="text-primary font-extrabold text-xl">0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div id="scratch-bar" class="h-full bg-primary" style="width: 0%"></div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const gameArea = document.getElementById('game-area');
+    const popCount = document.getElementById('pop-count');
+    const progressBar = document.getElementById('progress-bar');
+    let popped = 0;
+    const total = 21;
+
+    function initBalloons() {
+        for (let i = 0; i < total; i++) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'balloon-wrapper';
+            
+            // Better positioning: Using a grid-like random logic to prevent heavy overlap
+            const col = i % 5; 
+            const row = Math.floor(i / 5);
+            wrapper.style.left = (col * 18 + Math.random() * 10) + '%';
+            wrapper.style.top = (row * 15 + Math.random() * 10) + '%';
+            wrapper.style.setProperty('--rot', (Math.random() * 16 - 8) + 'deg');
+            wrapper.style.animationDelay = (Math.random() * 3) + 's';
+
+            const frame = document.createElement('div');
+            frame.className = 'balloon-frame';
+            const images = [
+                'balloon images/04b22c81-4d79-49fb-9c20-5719e5a6fe1f.jpg',
+                'balloon images/08e09d70-9dab-4c19-a63a-d1c707e09896.jpg',
+                'balloon images/19ef570f-dbbb-4ff4-afa5-1ab6dfa5c9c7.jpg',
+                'balloon images/2440ea09-58ce-4f2c-a9a9-42557275c798.jpg',
+                'balloon images/2d0a79d1-1e48-43fe-ab3d-e1fa56a32930.jpg',
+                'balloon images/561961d1-98ba-4c2d-a240-34763ab1604a.jpg',
+                'balloon images/5ef29e23-86e0-4467-a9ae-03d542ac09d4.jpg',
+                'balloon images/6a81057f-8f35-41d4-a77f-7d1370286b3b.jpg',
+                'balloon images/710f47fa-2c0a-4776-a691-d8a6bcaec535.jpg',
+                'balloon images/7656e02f-14b2-4cab-9311-a18aeb423c9f.jpg',
+                'balloon images/813266d9-a32e-4da1-9b68-f036a1e6bb98.jpg',
+                'balloon images/87ab4b0d-3b14-44bb-a6f3-6c0db8195afc.jpg',
+                'balloon images/94a8024b-1895-4127-b790-776622d4b79d.jpg',
+                'balloon images/98633146-3011-46ce-9508-ebd5a78092d2.jpg',
+                'balloon images/b8e3144c-f1df-4f19-a6a0-6837fe7bcbd3.jpg',
+                'balloon images/bb3a34fa-6503-485a-bc7c-334ab6da49e4.jpg',
+                'balloon images/bf71b510-a518-45f8-ac84-2d2d977415e6.jpg',
+                'balloon images/c4ea163b-766b-4529-92ca-ce6d7145390c.jpg',
+                'balloon images/cec5c2de-bf8b-4a15-ad8d-87bb2c7c4af4.jpg',
+                'balloon images/dc376ba7-bbc2-454c-aad8-ce896dd008cb.jpg'
+            ];
+            const imageIndex = Math.min(i, images.length - 1);
+            frame.style.backgroundImage = `url('${images[imageIndex]}')`;
+            
+            const string = document.createElement('div');
+            string.className = 'balloon-string';
+
+            wrapper.appendChild(frame);
+            wrapper.appendChild(string);
+            
+            wrapper.onclick = () => {
+                if (wrapper.classList.contains('pop-fast')) return;
+                wrapper.classList.add('pop-fast');
+                popped++;
+                popCount.innerText = `${popped}/21`;
+                progressBar.style.width = (popped/total)*100 + '%';
+                if (popped === total) setTimeout(transition, 400);
+            };
+            gameArea.appendChild(wrapper);
+        }
+    }
+
+    function transition() {
+        document.getElementById('balloon-stage').style.transform = 'translateY(-100%)';
+        const sStage = document.getElementById('scratch-stage');
+        sStage.classList.remove('hidden');
+        setTimeout(() => {
+            sStage.style.opacity = '1';
+            initScratch();
+        }, 300);
+    }
+
+    // --- SCRATCH LOGIC ---
+    const canvas = document.getElementById('scratch-canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let isDrawing = false;
+    let revealed = false;
+
+    function initScratch() {
+        const container = canvas.parentElement;
+        canvas.width = container.offsetWidth;
+        canvas.height = container.offsetHeight;
+        // Draw a metallic foil overlay on the canvas — scratching will remove this to reveal the front background image
+        ctx.globalCompositeOperation = 'source-over';
+        // base foil gradient
+        const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        g.addColorStop(0, '#cfd8dc');
+        g.addColorStop(0.5, '#b0bec5');
+        g.addColorStop(1, '#cfd8dc');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        // subtle noise dots
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (let i = 0; i < 600; i++) ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 1.5, 1.5);
+        // overlay text
+        ctx.font = '700 20px Spline Sans';
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.textAlign = 'center';
+        ctx.fillText('SCRATCH ME', canvas.width / 2, canvas.height / 2);
+
+        document.getElementById('surprise-card').classList.remove('hidden');
+    }
+
+    function handleScratch(e) {
+        if (revealed) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+        const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath(); ctx.arc(x, y, 40, 0, Math.PI * 2); ctx.fill();
+
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let clear = 0;
+        for(let i=3; i<data.length; i+=4) if(data[i] === 0) clear++;
+        let pct = Math.round((clear / (data.length / 4)) * 100);
+
+        if (pct >= 50 && !revealed) {
+            revealed = true;
+            pct = 100;
+            canvas.style.transition = 'opacity 0.4s';
+            canvas.style.opacity = '0';
+            setTimeout(() => {
+                canvas.remove();
+                const tp = document.getElementById('tap-prompt');
+                if (tp) tp.style.opacity = '0.5';
+            }, 400);
+        }
+        document.getElementById('scratch-pct').innerText = pct + '%';
+        document.getElementById('scratch-bar').style.width = pct + '%';
+    }
+
+    canvas.addEventListener('mousedown', () => isDrawing = true);
+    canvas.addEventListener('touchstart', () => isDrawing = true);
+    window.addEventListener('mouseup', () => isDrawing = false);
+    window.addEventListener('touchend', () => isDrawing = false);
+    canvas.addEventListener('mousemove', (e) => isDrawing && handleScratch(e));
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); isDrawing && handleScratch(e); });
+
+    // Play melody: prefer a local audio file named 'card-audio.mp3'. If not available, fallback to generated melody.
+    async function playMelody() {
+        const audioEl = document.getElementById('card-audio');
+        if (audioEl && audioEl.src) {
+            try {
+                await audioEl.play();
+                return;
+            } catch (e) {
+                console.warn('audio element play failed, falling back to WebAudio', e);
+            }
+        }
+
+        // Fallback: generate a short tune with WebAudio
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const now = ctx.currentTime;
+            const gain = ctx.createGain();
+            gain.connect(ctx.destination);
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.12, now + 0.01);
+
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            let t = now;
+            notes.forEach((freq) => {
+                const o = ctx.createOscillator();
+                o.type = 'sine';
+                o.frequency.setValueAtTime(freq, t);
+                o.connect(gain);
+                o.start(t);
+                o.stop(t + 0.18);
+                t += 0.18;
+            });
+            gain.gain.setValueAtTime(0.12, now + 0.6);
+            gain.gain.linearRampToValueAtTime(0, now + 0.9);
+        } catch (e) {
+            console.warn('WebAudio fallback failed', e);
+        }
+    }
+
+    document.getElementById('surprise-card').onclick = function() {
+        if (revealed) {
+            this.classList.toggle('is-flipped');
+            const tp = document.getElementById('tap-prompt');
+            if (tp) tp.style.opacity = this.classList.contains('is-flipped') ? '0' : '0.5';
+            // play melody when flipping to the back
+            if (this.classList.contains('is-flipped')) playMelody();
+        }
+    };
+
+    window.onload = initBalloons;
+</script>
+</body>
+</html>
